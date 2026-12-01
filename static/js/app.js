@@ -82,13 +82,21 @@ async function loadConfig() {
         setInputValue('ntripPort', state.currentConfig.ntrip?.port || 2101);
         setInputValue('ntripMountpoint', state.currentConfig.ntrip?.mountpoint || '');
         setInputValue('ntripUsername', state.currentConfig.ntrip?.username || '');
-        setInputValue('ntripPassword', state.currentConfig.ntrip?.password || '');
         setInputValue('reconnectMaxRetries', state.currentConfig.reconnect?.max_retries || 5);
         setInputValue('reconnectRetryDelay', state.currentConfig.reconnect?.retry_delay || 5.0);
         setInputValue('baseStationLatitude', state.currentConfig.base_station?.latitude || 0);
         setInputValue('baseStationLongitude', state.currentConfig.base_station?.longitude || 0);
         setInputValue('baseStationAltitude', state.currentConfig.base_station?.altitude || 0);
         setInputValue('baseStationArpAverage', state.currentConfig.base_station?.enable_arp_average || 0);
+
+        // 安全策略：不回填密码明文；留空表示保持后端已有密码
+        const passwordInput = document.getElementById('ntripPassword');
+        if (passwordInput) {
+            passwordInput.value = '';
+            passwordInput.placeholder = state.currentConfig.ntrip?.has_password
+                ? 'Leave blank to keep unchanged'
+                : 'Enter password';
+        }
 
         // Update port selection if available
         const portSelect = document.getElementById('serialPortSelect');
@@ -366,6 +374,16 @@ function bindEvents() {
             e.preventDefault();
             const formData = new FormData(form);
             const config = Object.fromEntries(formData.entries());
+
+            // 空密码不提交，避免覆盖后端已有密码
+            const password = typeof config['ntrip.password'] === 'string'
+                ? config['ntrip.password'].trim()
+                : config['ntrip.password'];
+            if (!password) {
+                delete config['ntrip.password'];
+            } else {
+                config['ntrip.password'] = password;
+            }
 
             try {
                 const res = await fetch('/api/config', {

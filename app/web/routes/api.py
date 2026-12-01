@@ -110,7 +110,15 @@ async def get_config() -> Dict[str, Any]:
         完整的配置字典
     """
     config = Config()
-    return config.to_dict()
+    config_data = config.to_dict()
+
+    # 安全处理：不通过 API 返回明文密码，避免凭据泄露
+    ntrip_config = config_data.get("ntrip")
+    if isinstance(ntrip_config, dict):
+        ntrip_config["has_password"] = bool(ntrip_config.get("password"))
+        ntrip_config["password"] = ""
+
+    return config_data
 
 
 @router.post("/config", summary="更新配置")
@@ -133,8 +141,20 @@ async def update_config(request: Request) -> JSONResponse:
         
         # 将点号分隔的扁平键转换为嵌套结构
         nested_data = dot_to_nested(data)
-        
+
         config = Config()
+
+        # 安全处理：空密码视为“保持原值”，避免误清空凭据
+        ntrip_updates = nested_data.get("ntrip")
+        if isinstance(ntrip_updates, dict) and "password" in ntrip_updates:
+            password_value = ntrip_updates.get("password")
+            if password_value is None or (
+                isinstance(password_value, str) and not password_value.strip()
+            ):
+                ntrip_updates.pop("password", None)
+                if not ntrip_updates:
+                    nested_data.pop("ntrip", None)
+
         success = config.save(nested_data)
         
         if success:
