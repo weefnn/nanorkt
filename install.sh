@@ -76,7 +76,7 @@ echo ""
 # ============================================================================
 
 separator
-info "步骤 1/4: 检查 Python 环境"
+info "步骤 1/5: 检查 Python 环境"
 separator
 
 if ! command -v python3 &> /dev/null; then
@@ -102,7 +102,7 @@ echo ""
 # ============================================================================
 
 separator
-info "步骤 2/4: 创建虚拟环境"
+info "步骤 2/5: 创建虚拟环境"
 separator
 
 if [ -d ".venv" ]; then
@@ -119,7 +119,7 @@ echo ""
 # ============================================================================
 
 separator
-info "步骤 3/4: 安装项目依赖"
+info "步骤 3/5: 安装项目依赖"
 separator
 
 info "升级 pip..."
@@ -145,11 +145,67 @@ info "已安装的包："
 echo ""
 
 # ============================================================================
-# 步骤 4: 安装系统服务（仅 root 用户）
+# 步骤 4: 生成 API Token
 # ============================================================================
 
 separator
-info "步骤 4/4: 安装系统服务"
+info "步骤 4/5: 配置 Web API Token"
+separator
+
+info "检查 config.yaml 中的 Web API Token..."
+TOKEN_OUTPUT=$("$PROJECT_DIR/.venv/bin/python" << 'PY'
+import secrets
+from pathlib import Path
+import yaml
+
+config_path = Path("config.yaml")
+config_data = {}
+
+if config_path.exists():
+    with config_path.open("r", encoding="utf-8") as f:
+        config_data = yaml.safe_load(f) or {}
+
+web_config = config_data.get("web")
+if not isinstance(web_config, dict):
+    web_config = {}
+
+token = str(web_config.get("api_token", "")).strip()
+state = "existing"
+
+if not token:
+    token = secrets.token_urlsafe(24)
+    web_config["api_token"] = token
+    config_data["web"] = web_config
+    with config_path.open("w", encoding="utf-8") as f:
+        yaml.safe_dump(config_data, f, default_flow_style=False, allow_unicode=True, sort_keys=False)
+    state = "created"
+
+print(token)
+print(state)
+PY
+)
+
+mapfile -t TOKEN_LINES <<< "$TOKEN_OUTPUT"
+API_TOKEN_VALUE="${TOKEN_LINES[0]}"
+API_TOKEN_STATE="${TOKEN_LINES[1]}"
+
+if [ "$API_TOKEN_STATE" = "created" ]; then
+    success "已生成新的 API Token 并写入 config.yaml"
+else
+    success "检测到已有 API Token，保持不变"
+fi
+
+echo ""
+warn "请妥善保存以下 API Token（Web 页面首次访问需要输入）："
+echo "  $API_TOKEN_VALUE"
+echo ""
+
+# ============================================================================
+# 步骤 5: 安装系统服务（仅 root 用户）
+# ============================================================================
+
+separator
+info "步骤 5/5: 安装系统服务"
 separator
 
 if [ "$IS_ROOT" = true ]; then

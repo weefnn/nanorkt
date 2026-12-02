@@ -116,6 +116,16 @@ class BaseStationConfig(BaseModel):
     enable_arp_average: int = Field(default=0, ge=0, le=1, description="启用ARP平均(0/1)")
 
 
+class WebConfig(BaseModel):
+    """
+    Web 安全配置模型
+    
+    Attributes:
+        api_token: API 访问令牌，用于保护 Web API
+    """
+    api_token: str = Field(default="", description="Web API 访问令牌")
+
+
 class AppConfig(BaseModel):
     """
     应用完整配置模型
@@ -127,11 +137,13 @@ class AppConfig(BaseModel):
         ntrip: NTRIP 配置
         reconnect: 重连配置
         base_station: 基站配置
+        web: Web 安全配置
     """
     serial: SerialConfig = Field(default_factory=SerialConfig)
     ntrip: NTRIPConfig = Field(default_factory=NTRIPConfig)
     reconnect: ReconnectConfig = Field(default_factory=ReconnectConfig)
     base_station: BaseStationConfig = Field(default_factory=BaseStationConfig)
+    web: WebConfig = Field(default_factory=WebConfig)
 
 
 # ============================================================================
@@ -272,6 +284,15 @@ class Config:
             BaseStationConfig 配置对象
         """
         return self.app_config.base_station if self.app_config else BaseStationConfig()
+
+    def get_web_config(self) -> WebConfig:
+        """
+        获取 Web 安全配置
+        
+        Returns:
+            WebConfig 配置对象
+        """
+        return self.app_config.web if self.app_config else WebConfig()
     
     def save(self, new_config: Dict[str, Any]) -> bool:
         """

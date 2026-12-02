@@ -12,8 +12,11 @@ const state = {
     map: null,
     marker: null,
     currentConfig: null,
-    statusInterval: null
+    statusInterval: null,
+    apiToken: null
 };
+
+const API_TOKEN_STORAGE_KEY = 'nanortk_api_token';
 
 // ============================================================================
 // Initialization
@@ -69,9 +72,56 @@ function showLoading(show) {
 // Data Loading & API
 // ============================================================================
 
+function getApiToken() {
+    if (state.apiToken) return state.apiToken;
+
+    const cached = localStorage.getItem(API_TOKEN_STORAGE_KEY);
+    if (cached && cached.trim()) {
+        state.apiToken = cached.trim();
+        return state.apiToken;
+    }
+
+    const input = window.prompt('请输入 NanoRTK API Token（安装脚本会生成）：');
+    const token = (input || '').trim();
+    if (!token) {
+        throw new Error('缺少 API Token，无法访问后端接口');
+    }
+
+    localStorage.setItem(API_TOKEN_STORAGE_KEY, token);
+    state.apiToken = token;
+    return token;
+}
+
+function clearApiToken() {
+    state.apiToken = null;
+    localStorage.removeItem(API_TOKEN_STORAGE_KEY);
+}
+
+async function apiFetch(url, options = {}) {
+    const token = getApiToken();
+    const headers = new Headers(options.headers || {});
+    headers.set('X-API-Token', token);
+
+    const response = await fetch(url, {
+        ...options,
+        headers
+    });
+
+    if (response.status === 401) {
+        clearApiToken();
+        throw new Error('API Token 无效，请刷新页面后重新输入');
+    }
+
+    if (response.status === 503) {
+        throw new Error('API Token 未配置，请在设备上运行 install.sh 生成 token');
+    }
+
+    return response;
+}
+
 async function loadConfig() {
     try {
-        const response = await fetch('/api/config');
+        const response = await apiFetch('/api/config');
         if (!response.ok) throw new Error('Failed to fetch config');
 
         state.currentConfig = await response.json();
@@ -109,7 +159,7 @@ function setInputValue(id, value) {
 
 async function loadServiceStatus() {
     try {
-        const response = await fetch('/api/status');
+        const response = await apiFetch('/api/status');
         if (!response.ok) throw new Error('Status fetch failed');
         const data = await response.json();
         updateServiceStatusBadge(data.running);
@@ -139,7 +189,7 @@ async function loadSerialPorts() {
     const currentPort = state.currentConfig?.serial?.port || '';
 
     try {
-        const response = await fetch('/api/serial-ports');
+        const response = await apiFetch('/api/serial-ports');
         if (!response.ok) throw new Error('Ports fetch failed');
 
         const data = await response.json();
@@ -180,7 +230,7 @@ async function loadSerialPorts() {
 
 async function updateSystemStatus() {
     try {
-        const response = await fetch('/api/system');
+        const response = await apiFetch('/api/system');
         if (!response.ok) return; // Silent fail
         const data = await response.json();
 
@@ -368,7 +418,7 @@ function bindEvents() {
             const config = Object.fromEntries(formData.entries());
 
             try {
-                const res = await fetch('/api/config', {
+                const res = await apiFetch('/api/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(config)
@@ -391,7 +441,7 @@ function bindClick(id, handler) {
 
 async function controlService(action) {
     try {
-        const res = await fetch('/api/control', {
+        const res = await apiFetch('/api/control', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action })

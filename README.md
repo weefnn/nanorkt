@@ -150,9 +150,14 @@ base_station:
 reconnect:
   max_retries: 5         # 最大重试次数
   retry_delay: 5.0       # 重试间隔（秒）
+
+# Web API 安全配置
+web:
+  api_token: your_api_token  # install.sh 会自动生成
 ```
 
 访问 `http://树莓派IP:8000` 打开 Web 控制台。
+首次访问时请输入安装脚本生成的 API Token。
 
 ---
 
@@ -201,6 +206,8 @@ sudo systemctl enable nanorkt   # 开机自启
 # 查看日志
 journalctl -u nanorkt -f
 ```
+
+> `install.sh` 会自动生成并打印 Web API Token，请保存该 token（前端请求 API 时必须携带）。
 
 ### 方式二：手动运行
 
@@ -514,6 +521,8 @@ POST /api/config
 POST /api/control
 Body: {"action": "start"} 或 {"action": "stop"}
 ```
+
+> 所有 `/api/*` 接口都需要请求头：`X-API-Token: <your_token>`
 
 ---
 
