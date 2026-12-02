@@ -13,10 +13,8 @@ const state = {
     marker: null,
     currentConfig: null,
     statusInterval: null,
-    apiToken: null
+    adminToken: null
 };
-
-const API_TOKEN_STORAGE_KEY = 'nanortk_api_token';
 
 // ============================================================================
 // Initialization
@@ -30,6 +28,7 @@ async function init() {
     if (yearElem) yearElem.textContent = new Date().getFullYear();
 
     try {
+        state.adminToken = loadAdminToken();
         showLoading(true);
 
         await Promise.all([
@@ -72,51 +71,22 @@ function showLoading(show) {
 // Data Loading & API
 // ============================================================================
 
-function getApiToken() {
-    if (state.apiToken) return state.apiToken;
-
-    const cached = localStorage.getItem(API_TOKEN_STORAGE_KEY);
-    if (cached && cached.trim()) {
-        state.apiToken = cached.trim();
-        return state.apiToken;
+function loadAdminToken() {
+    const params = new URLSearchParams(window.location.search);
+    const tokenFromUrl = params.get('token');
+    if (tokenFromUrl) {
+        localStorage.setItem('nanorktAdminToken', tokenFromUrl);
+        return tokenFromUrl;
     }
-
-    const input = window.prompt('请输入 NanoRTK API Token（安装脚本会生成）：');
-    const token = (input || '').trim();
-    if (!token) {
-        throw new Error('缺少 API Token，无法访问后端接口');
-    }
-
-    localStorage.setItem(API_TOKEN_STORAGE_KEY, token);
-    state.apiToken = token;
-    return token;
-}
-
-function clearApiToken() {
-    state.apiToken = null;
-    localStorage.removeItem(API_TOKEN_STORAGE_KEY);
+    return localStorage.getItem('nanorktAdminToken') || '';
 }
 
 async function apiFetch(url, options = {}) {
-    const token = getApiToken();
-    const headers = new Headers(options.headers || {});
-    headers.set('X-API-Token', token);
-
-    const response = await fetch(url, {
-        ...options,
-        headers
-    });
-
-    if (response.status === 401) {
-        clearApiToken();
-        throw new Error('API Token 无效，请刷新页面后重新输入');
+    const headers = { ...(options.headers || {}) };
+    if (state.adminToken) {
+        headers['X-Admin-Token'] = state.adminToken;
     }
-
-    if (response.status === 503) {
-        throw new Error('API Token 未配置，请在设备上运行 install.sh 生成 token');
-    }
-
-    return response;
+    return fetch(url, { ...options, headers });
 }
 
 async function loadConfig() {

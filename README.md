@@ -150,14 +150,9 @@ base_station:
 reconnect:
   max_retries: 5         # 最大重试次数
   retry_delay: 5.0       # 重试间隔（秒）
-
-# Web API 安全配置
-web:
-  api_token: your_api_token  # install.sh 会自动生成
 ```
 
 访问 `http://树莓派IP:8000` 打开 Web 控制台。
-首次访问时请输入安装脚本生成的 API Token。
 
 ---
 
@@ -207,7 +202,22 @@ sudo systemctl enable nanorkt   # 开机自启
 journalctl -u nanorkt -f
 ```
 
-> `install.sh` 会自动生成并打印 Web API Token，请保存该 token（前端请求 API 时必须携带）。
+### 远程管理安全（重要）
+
+为防止同网段未授权访问：
+
+- 本机回环访问（`127.0.0.1`/`::1`）默认允许；
+- 远程访问管理接口（如 `/api/config`、`/api/control`）需要配置管理员令牌环境变量：
+
+```bash
+export NANORKT_ADMIN_TOKEN="your-strong-token"
+```
+
+远程请求时需携带请求头：
+
+```http
+X-Admin-Token: your-strong-token
+```
 
 ### 方式二：手动运行
 
@@ -522,7 +532,9 @@ POST /api/control
 Body: {"action": "start"} 或 {"action": "stop"}
 ```
 
-> 所有 `/api/*` 接口都需要请求头：`X-API-Token: <your_token>`
+> 安全说明：
+> - `/api/config` 与 `/api/control`：回环直连放行，远程访问需要 `NANORKT_ADMIN_TOKEN` + `X-Admin-Token`
+> - `GET /api/config` 默认对 `ntrip.password` 脱敏（返回空字符串）
 
 ---
 
