@@ -202,6 +202,23 @@ sudo systemctl enable nanorkt   # 开机自启
 journalctl -u nanorkt -f
 ```
 
+### 远程管理安全（重要）
+
+为防止同网段未授权访问：
+
+- 本机回环访问（`127.0.0.1`/`::1`）默认允许；
+- 远程访问管理接口（如 `/api/config`、`/api/control`）需要配置管理员令牌环境变量：
+
+```bash
+export NANORKT_ADMIN_TOKEN="your-strong-token"
+```
+
+远程请求时需携带请求头：
+
+```http
+X-Admin-Token: your-strong-token
+```
+
 ### 方式二：手动运行
 
 ```bash
@@ -514,6 +531,10 @@ POST /api/config
 POST /api/control
 Body: {"action": "start"} 或 {"action": "stop"}
 ```
+
+> 安全说明：
+> - `/api/config` 与 `/api/control`：回环直连放行，远程访问需要 `NANORKT_ADMIN_TOKEN` + `X-Admin-Token`
+> - `GET /api/config` 默认对 `ntrip.password` 脱敏（返回空字符串）
 
 ---
 
