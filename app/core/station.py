@@ -29,6 +29,7 @@ from app.core.exceptions import (
     NanoRTKError,
     SerialConnectionError,
     NTRIPConnectionError,
+    ReceiverInitError,
 )
 from app.drivers import SerialReader, NTRIPServer, QianxunInitializer
 
@@ -145,11 +146,15 @@ class RTKBaseStation:
             "enable_arp_average": base_station_config.enable_arp_average,
         }
         
-        return initializer.initialize(
-            baudrate=serial_config.baudrate,
-            rtcm_rate=1,
-            base_station_config=bs_dict
-        )
+        try:
+            return initializer.initialize(
+                baudrate=serial_config.baudrate,
+                rtcm_rate=1,
+                base_station_config=bs_dict
+            )
+        except ReceiverInitError as e:
+            self.logger.error(f"接收机初始化失败: {e}")
+            return False
     
     def on_serial_data(self, data: bytes) -> None:
         """
