@@ -15,6 +15,9 @@ const state = {
     statusInterval: null
 };
 
+const ADMIN_TOKEN_STORAGE_KEY = 'nanorkt_admin_token';
+const MASKED_SECRET_VALUE = '******';
+
 // ============================================================================
 // Initialization
 // ============================================================================
@@ -27,6 +30,7 @@ async function init() {
     if (yearElem) yearElem.textContent = new Date().getFullYear();
 
     try {
+        persistTokenFromQuery();
         showLoading(true);
 
         await Promise.all([
@@ -65,13 +69,35 @@ function showLoading(show) {
     if (el) el.style.display = show ? 'flex' : 'none';
 }
 
+function persistTokenFromQuery() {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    if (!token) return;
+
+    localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+    params.delete('token');
+
+    const query = params.toString();
+    const newUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+    window.history.replaceState({}, document.title, newUrl);
+}
+
+async function apiFetch(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    const token = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    if (token) {
+        headers.set('X-Admin-Token', token);
+    }
+    return fetch(url, { ...options, headers });
+}
+
 // ============================================================================
 // Data Loading & API
 // ============================================================================
 
 async function loadConfig() {
     try {
-        const response = await fetch('/api/config');
+        const response = await apiFetch('/api/config');
         if (!response.ok) throw new Error('Failed to fetch config');
 
         state.currentConfig = await response.json();
@@ -82,7 +108,11 @@ async function loadConfig() {
         setInputValue('ntripPort', state.currentConfig.ntrip?.port || 2101);
         setInputValue('ntripMountpoint', state.currentConfig.ntrip?.mountpoint || '');
         setInputValue('ntripUsername', state.currentConfig.ntrip?.username || '');
-        setInputValue('ntripPassword', state.currentConfig.ntrip?.password || '');
+        const passwordValue = state.currentConfig.ntrip?.password || '';
+        setInputValue(
+            'ntripPassword',
+            passwordValue === MASKED_SECRET_VALUE ? '' : passwordValue
+        );
         setInputValue('reconnectMaxRetries', state.currentConfig.reconnect?.max_retries || 5);
         setInputValue('reconnectRetryDelay', state.currentConfig.reconnect?.retry_delay || 5.0);
         setInputValue('baseStationLatitude', state.currentConfig.base_station?.latitude || 0);
@@ -109,7 +139,7 @@ function setInputValue(id, value) {
 
 async function loadServiceStatus() {
     try {
-        const response = await fetch('/api/status');
+        const response = await apiFetch('/api/status');
         if (!response.ok) throw new Error('Status fetch failed');
         const data = await response.json();
         updateServiceStatusBadge(data.running);
@@ -139,7 +169,7 @@ async function loadSerialPorts() {
     const currentPort = state.currentConfig?.serial?.port || '';
 
     try {
-        const response = await fetch('/api/serial-ports');
+        const response = await apiFetch('/api/serial-ports');
         if (!response.ok) throw new Error('Ports fetch failed');
 
         const data = await response.json();
@@ -180,7 +210,7 @@ async function loadSerialPorts() {
 
 async function updateSystemStatus() {
     try {
-        const response = await fetch('/api/system');
+        const response = await apiFetch('/api/system');
         if (!response.ok) return; // Silent fail
         const data = await response.json();
 
@@ -368,7 +398,7 @@ function bindEvents() {
             const config = Object.fromEntries(formData.entries());
 
             try {
-                const res = await fetch('/api/config', {
+                const res = await apiFetch('/api/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(config)
@@ -391,7 +421,7 @@ function bindClick(id, handler) {
 
 async function controlService(action) {
     try {
-        const res = await fetch('/api/control', {
+        const res = await apiFetch('/api/control', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action })

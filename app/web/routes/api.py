@@ -18,6 +18,11 @@ from fastapi.responses import JSONResponse
 import serial.tools.list_ports
 
 from app.core.config import Config
+from app.web.security import (
+    ensure_api_access,
+    mask_config_secrets,
+    sanitize_config_update,
+)
 from app.web.services import get_manager
 from app.web.utils import dot_to_nested, get_system_status
 
@@ -102,15 +107,16 @@ async def get_service_status() -> Dict[str, Any]:
 # ============================================================================
 
 @router.get("/config", summary="获取当前配置")
-async def get_config() -> Dict[str, Any]:
+async def get_config(request: Request) -> Dict[str, Any]:
     """
     获取当前配置文件内容
     
     Returns:
         完整的配置字典
     """
+    ensure_api_access(request)
     config = Config()
-    return config.to_dict()
+    return mask_config_secrets(config.to_dict())
 
 
 @router.post("/config", summary="更新配置")
@@ -129,10 +135,12 @@ async def update_config(request: Request) -> JSONResponse:
         操作结果
     """
     try:
+        ensure_api_access(request)
         data = await request.json()
         
         # 将点号分隔的扁平键转换为嵌套结构
         nested_data = dot_to_nested(data)
+        nested_data = sanitize_config_update(nested_data)
         
         config = Config()
         success = config.save(nested_data)
@@ -175,6 +183,7 @@ async def control_service(request: Request) -> JSONResponse:
         操作结果
     """
     try:
+        ensure_api_access(request)
         data = await request.json()
         action = data.get("action")
         manager = get_manager()
