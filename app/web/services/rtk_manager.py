@@ -83,14 +83,30 @@ class RTKManager:
         # 创建新的基站实例
         self.station = RTKBaseStation()
         
-        # 在独立线程中运行
+        # 先更新状态，再启动线程，避免线程快速退出后 _running 被回写为 True
+        self._running = True
         self.thread = threading.Thread(
             target=self._run_station,
             name="RTKStationThread",
             daemon=True
         )
-        self.thread.start()
-        self._running = True
+        
+        try:
+            self.thread.start()
+        except Exception as e:
+            self.logger.error(f"启动服务线程失败: {e}")
+            self._running = False
+            self.station = None
+            self.thread = None
+            return False
+        
+        # 如果线程已瞬时退出，认为启动失败，避免出现“假运行”状态
+        if not self.thread.is_alive():
+            self.logger.error("RTK 服务启动失败：服务线程已退出")
+            self._running = False
+            self.station = None
+            self.thread = None
+            return False
         
         self.logger.info("RTK 服务启动请求已发送")
         return True
