@@ -186,11 +186,19 @@ async def control_service(request: Request) -> JSONResponse:
                     "message": "服务已在运行中"
                 })
             
-            manager.start_service()
-            return JSONResponse({
-                "success": True,
-                "message": "服务已启动"
-            })
+            if manager.start_service():
+                return JSONResponse({
+                    "success": True,
+                    "message": "服务已启动"
+                })
+            
+            return JSONResponse(
+                {
+                    "success": False,
+                    "message": "服务启动失败，请检查日志"
+                },
+                status_code=500
+            )
             
         elif action == "stop":
             if not manager.is_running():
@@ -199,11 +207,19 @@ async def control_service(request: Request) -> JSONResponse:
                     "message": "服务未在运行"
                 })
             
-            manager.stop_service()
-            return JSONResponse({
-                "success": True,
-                "message": "服务已停止"
-            })
+            if manager.stop_service():
+                return JSONResponse({
+                    "success": True,
+                    "message": "服务已停止"
+                })
+            
+            return JSONResponse(
+                {
+                    "success": False,
+                    "message": "服务停止失败，请检查日志"
+                },
+                status_code=500
+            )
             
         else:
             raise HTTPException(
