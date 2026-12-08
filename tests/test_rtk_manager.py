@@ -11,14 +11,16 @@ from unittest.mock import patch
 class ImmediateExitThread:
     """测试用线程：调用 start() 时同步执行 target 并立即结束。"""
 
-    def __init__(self, target=None, name=None, daemon=None):
+    def __init__(self, target=None, args=(), kwargs=None, name=None, daemon=None):
         self._target = target
+        self._args = args
+        self._kwargs = kwargs or {}
         self._alive = False
 
     def start(self):
         self._alive = True
         if self._target:
-            self._target()
+            self._target(*self._args, **self._kwargs)
         self._alive = False
 
     def is_alive(self):
